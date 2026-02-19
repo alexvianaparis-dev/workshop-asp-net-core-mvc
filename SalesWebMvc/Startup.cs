@@ -6,7 +6,6 @@ using System.Globalization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.HttpsPolicy;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.Configuration;
@@ -16,33 +15,30 @@ using SalesWebMvc.Models;
 using SalesWebMvc.Data;
 using SalesWebMvc.Services;
 
-namespace SalesWebMvc
-{
-    public class Startup
-    {
-        public Startup(IConfiguration configuration)
-        {
+namespace SalesWebMvc {
+    public class Startup {
+        public Startup(IConfiguration configuration) {
             Configuration = configuration;
         }
 
         public IConfiguration Configuration { get; }
 
-        // This method gets called by the runtime. Use this method to add services to the container.
-        public void ConfigureServices(IServiceCollection services)
-        {
+        // ✔ Serviços
+        public void ConfigureServices(IServiceCollection services) {
             services.Configure<CookiePolicyOptions>(options =>
             {
-                // This lambda determines whether user consent for non-essential cookies is needed for a given request.
                 options.CheckConsentNeeded = context => true;
                 options.MinimumSameSitePolicy = SameSiteMode.None;
             });
 
-
-            services.AddMvc().SetCompatibilityVersion(CompatibilityVersion.Version_2_1);
+            // ✅ Novo MVC (substitui AddMvc)
+            services.AddControllersWithViews();
 
             services.AddDbContext<SalesWebMvcContext>(options =>
-                    options.UseMySql(Configuration.GetConnectionString("SalesWebMvcContext"), builder =>
-                        builder.MigrationsAssembly("SalesWebMvc")));
+                options.UseMySql(
+                    Configuration.GetConnectionString("SalesWebMvcContext"),
+                    ServerVersion.AutoDetect(Configuration.GetConnectionString("SalesWebMvcContext"))
+                ));
 
             services.AddScoped<SeedingService>();
             services.AddScoped<SellerService>();
@@ -50,9 +46,11 @@ namespace SalesWebMvc
             services.AddScoped<SalesRecordService>();
         }
 
-        // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.
-        public void Configure(IApplicationBuilder app, IHostingEnvironment env, SeedingService seedingService)
-        {
+        // ✔ Pipeline
+        public void Configure(
+            IApplicationBuilder app,
+            IWebHostEnvironment env,
+            SeedingService seedingService) {
             var enUS = new CultureInfo("en-US");
             var localizationOptions = new RequestLocalizationOptions
             {
@@ -63,26 +61,27 @@ namespace SalesWebMvc
 
             app.UseRequestLocalization(localizationOptions);
 
-            if (env.IsDevelopment())
-            {
+            if (env.EnvironmentName == "Development") {
                 app.UseDeveloperExceptionPage();
                 seedingService.Seed();
             }
-            else
-            {
+            else {
                 app.UseExceptionHandler("/Home/Error");
                 app.UseHsts();
             }
 
             app.UseHttpsRedirection();
             app.UseStaticFiles();
+
+            app.UseRouting();
+
             app.UseCookiePolicy();
 
-            app.UseMvc(routes =>
+            app.UseEndpoints(endpoints =>
             {
-                routes.MapRoute(
+                endpoints.MapControllerRoute(
                     name: "default",
-                    template: "{controller=Home}/{action=Index}/{id?}");
+                    pattern: "{controller=Home}/{action=Index}/{id?}");
             });
         }
     }
